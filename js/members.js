@@ -77,7 +77,8 @@ function photoSrcs(handle, avatar) {
   const a = String(avatar || '').trim();
   if (/^none$/i.test(a)) return [];
   const out = [];
-  if (a) out.push(/^(https?:)?\/\//i.test(a) || a.startsWith('data:') || a.includes('/') ? a : `${CONFIG.avatarDir}/${a}`);
+  // X's 200px size is plenty for a carriage and a quarter of the download of 400px (matters on phones)
+  if (a) out.push(/^(https?:)?\/\//i.test(a) || a.startsWith('data:') || a.includes('/') ? a.replace(/_400x400(\.\w+)$/, '_200x200$1') : `${CONFIG.avatarDir}/${a}`);
   out.push(`${CONFIG.avatarDir}/${handle.toLowerCase()}.jpg`);
   if (CONFIG.avatarLookup) out.push(CONFIG.avatarLookup.replace('{handle}', encodeURIComponent(handle)));
   return out;

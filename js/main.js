@@ -229,7 +229,7 @@ class Game {
 
   baseZoom() {
     const { w, h } = this.renderer;
-    if (h > w) return clamp(w / 700, 0.5, 0.9); // phones in portrait: big enough to see faces
+    if (h > w) return clamp(w / 540, 0.62, 1); // phones/tablets in portrait: big enough to see faces
     return clamp(Math.min(w / 1250, h / 720), 0.5, 1.2);
   }
 

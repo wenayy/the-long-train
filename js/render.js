@@ -646,6 +646,11 @@ export class Renderer {
       ctx.rotate(f.rot);
       ctx.scale(s, s);
       ctx.font = `800 ${f.size}px ${FONT}`;
+      if (f.screen) {
+        // shrink to fit narrow screens (phones)
+        const fit = Math.min(1, (this.w * 0.9) / ctx.measureText(f.text).width);
+        if (fit < 1) ctx.scale(fit, fit);
+      }
       ctx.lineJoin = 'round';
       ctx.fillStyle = f.color === 'blue' ? C.blue : C.pink;
       ctx.fillText(f.text, 3, 3);
@@ -656,7 +661,10 @@ export class Renderer {
       ctx.fillText(f.text, 0, 0);
       if (f.sub) {
         ctx.font = `600 ${Math.round(f.size * 0.36)}px ${MONO}`;
-        ctx.fillText(f.sub, 0, f.size * 0.75);
+        // long hints break onto separate lines at " · " when they don't fit
+        const sc = ctx.getTransform().a / this.dpr;
+        const lines = f.screen && ctx.measureText(f.sub).width * sc > this.w * 0.92 ? f.sub.split(' · ') : [f.sub];
+        lines.forEach((t, i) => ctx.fillText(t, 0, f.size * (0.75 + i * 0.46)));
       }
       ctx.restore();
     }

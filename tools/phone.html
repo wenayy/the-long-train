@@ -1,8 +1,9 @@
 <!doctype html>
-<!-- Dev helper: preview the site in phone-sized frames. Open /tools/phone.html -->
+<!-- Dev helper: preview the site in phone and tablet frames. Open /tools/phone.html -->
 <meta charset="utf-8">
-<title>phone preview</title>
-<body style="margin:0;background:#333;display:flex;gap:24px;padding:16px;align-items:flex-start">
-  <iframe src="../index.html" width="390" height="780" style="border:0;border-radius:24px;background:#fff"></iframe>
-  <iframe src="../index.html" width="740" height="360" style="border:0;border-radius:24px;background:#fff"></iframe>
+<title>device preview</title>
+<body style="margin:0;background:#333;display:flex;flex-wrap:wrap;gap:20px;padding:16px;align-items:flex-start">
+  <iframe id="p" src="../index.html" width="390" height="760" style="border:0;border-radius:24px;background:#fff"></iframe>
+  <iframe id="t" src="../index.html" width="768" height="1000" style="border:0;border-radius:18px;background:#fff;transform:scale(.76);transform-origin:0 0;margin-right:-184px;margin-bottom:-240px"></iframe>
+  <iframe id="l" src="../index.html" width="740" height="340" style="border:0;border-radius:24px;background:#fff"></iframe>
 </body>
