@@ -16,7 +16,7 @@
   let sessionNew = 0, sinceBreak = 0, status = '';
   // 'full' = whole list; 'new' = from the top until we hit people we already have
   // (X shows newest followers first, so the next day only the new ones are read)
-  let mode = 'full', knownStreak = 0, runId = '';
+  let mode = 'full', knownStreak = 0, runId = '', scanId = '';
   const KNOWN_STOP = 25;
 
   const listKey = () => {
@@ -82,10 +82,11 @@
         if (!rows[k].counted) { rows[k].counted = true; knownStreak++; }
         // refresh details that people change (name, bio, picture), keep first-seen date
         Object.assign(rows[k], { name: r.name, bio: r.bio, avatar: r.avatar || rows[k].avatar, verified: r.verified, follows_you: r.follows_you });
+        if (mode === 'full') { rows[k].sid = scanId; delete rows[k].gone; } // seen again: still following
         continue;
       }
       knownStreak = 0;
-      rows[k] = { ...r, seen: new Date().toISOString().slice(0, 10), run: runId, counted: true };
+      rows[k] = { ...r, seen: new Date().toISOString().slice(0, 10), run: runId, counted: true, ...(mode === 'full' ? { sid: scanId } : {}) };
       added++;
     }
     return added;
@@ -117,7 +118,7 @@
     sinceBreak += added;
     if (added) { idle = 0; await save(); } else idle++;
     if (mode === 'new' && knownStreak >= KNOWN_STOP) return stop(`Up to date: ${sessionNew} new since last time`);
-    if (idle >= 12) return stop(mode === 'new' ? `Up to date: ${sessionNew} new since last time` : 'Reached the end of the list');
+    if (idle >= 12) return mode === 'new' ? stop(`Up to date: ${sessionNew} new since last time`) : finishFullScan();
     if (sessionNew >= SESSION_MAX) return stop(`Collected ${SESSION_MAX} this run. Take a break, then press Start again`);
     let wait = rand(STEP_MIN, STEP_MIN + STEP_JITTER) + (idle > 3 ? 2500 : 0);
     if (sinceBreak >= BREAK_EVERY) {
@@ -137,6 +138,12 @@
     if (!key) return { ok: false, error: 'Open a Followers or Following page first (x.com/<you>/followers).' };
     rows = await load(key);
     strip();
+    if (mode === 'full') {
+      // a scan cut short by a limit or break continues as the same scan; a finished one starts fresh
+      const got = (await chrome.storage.local.get('scan:' + key))['scan:' + key];
+      scanId = got && !got.complete ? got.id : runId;
+      await chrome.storage.local.set({ ['scan:' + key]: { id: scanId, complete: false } });
+    }
     if (mode === 'new') window.scrollTo(0, 0);
     running = true;
     idle = 0;
@@ -147,6 +154,28 @@
     if (first) await save();
     timer = setTimeout(tick, 800);
     return { ok: true, found: first };
+  }
+
+  // The scan reached the end of the list. Everyone saved but not seen this scan has unfollowed.
+  // Only on the plain Followers list (the Verified list is a subset, so it would flag everyone else),
+  // and only if this scan saw most of the saved people (guards against X not loading the whole list).
+  async function finishFullScan() {
+    let msg = 'Reached the end of the list';
+    if (key.endsWith('/followers')) {
+      const all = Object.values(rows);
+      const before = all.filter((r) => !r.gone).length;
+      const here = all.filter((r) => r.sid === scanId).length;
+      if (before && here < before * 0.8) {
+        msg += `. Saw only ${here} of ${before} saved people, so X may not have loaded everyone: unfollows not checked. Run Full scan again`;
+      } else {
+        const today = new Date().toISOString().slice(0, 10);
+        let n = 0;
+        for (const r of all) if (r.sid !== scanId && !r.gone) { r.gone = today; n++; }
+        msg += `. ${n} unfollowed since the last full scan`;
+      }
+    }
+    await chrome.storage.local.set({ ['scan:' + key]: { id: scanId, complete: true } });
+    return stop(msg);
   }
 
   async function stop(reason = 'Stopped') {

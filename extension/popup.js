@@ -32,6 +32,7 @@ async function refresh() {
   $('stop').disabled = !st?.running;
   if (st?.key && lists.some(([k]) => k === st.key)) sel.value = st.key;
   else if (cur) sel.value = cur;
+  await renderGone(st?.key || sel.value);
   const k = sel.value;
   if (k) {
     const { newest } = await lastRunInfo(k);
@@ -41,6 +42,28 @@ async function refresh() {
   if (picsLeft) msg(`Downloading pictures… ${picsLeft} left`);
   else if (st?.running) msg(st.status || 'Scrolling…');
   else if (st?.key && !st.visible) msg('No people visible on this page yet. Wait for the list to load, or reload the tab.');
+}
+
+// People flagged by a completed Full scan of the plain Followers list.
+async function goneRows(listKey) {
+  const acct = (listKey || '').split('/')[0];
+  return acct ? (await rowsOf(acct + '/followers')).filter((r) => r.gone) : [];
+}
+
+async function renderGone(listKey) {
+  const gone = await goneRows(listKey);
+  $('goneBox').hidden = !gone.length;
+  $('goneCount').textContent = gone.length;
+  $('gone').replaceChildren(...gone.sort((a, b) => (a.gone < b.gone ? 1 : -1)).map((r) => {
+    const a = document.createElement('a');
+    a.href = `https://x.com/${encodeURIComponent(r.handle)}`;
+    a.target = '_blank';
+    a.textContent = `@${r.handle} `;
+    const d = document.createElement('i');
+    d.textContent = r.gone;
+    a.append(d);
+    return a;
+  }));
 }
 
 async function rowsOf(k) {
@@ -89,9 +112,11 @@ $('train').onclick = async () => {
   // merge every saved list of this account (followers + verified_followers …), one row per person
   const acct = k.split('/')[0];
   const merged = {};
+  const unfollowed = new Set((await goneRows(k)).map((r) => r.handle.toLowerCase()));
   for (const [name] of await savedLists()) {
     if (name.split('/')[0] !== acct || name.endsWith('/following')) continue;
     for (const r of await rowsOf(name)) {
+      if (unfollowed.has(r.handle.toLowerCase())) continue; // they unfollowed: leave them off the train
       const key = r.handle.toLowerCase();
       if (!merged[key] || r.seen < merged[key].seen) merged[key] = { ...merged[key], ...r, seen: merged[key] && merged[key].seen < r.seen ? merged[key].seen : r.seen };
     }
@@ -128,6 +153,19 @@ $('pics').onclick = async () => {
     .map((r) => ({ url: r.avatar, filename: `follower-export/avatars/${r.handle.toLowerCase()}.jpg` }));
   const res = await chrome.runtime.sendMessage({ cmd: 'pictures', items });
   msg(`Queued ${res.queued} pictures → Downloads/follower-export/avatars/`);
+};
+
+// Dismiss: forget the people who unfollowed (they stay off the train; if they follow again they come back as new).
+$('goneClear').onclick = async () => {
+  const k = $('lists').value;
+  const acct = (k || '').split('/')[0];
+  if (!acct) return;
+  const key = 'list:' + acct + '/followers';
+  const got = (await chrome.storage.local.get(key))[key] || {};
+  for (const [h, r] of Object.entries(got)) if (r.gone) delete got[h];
+  await chrome.storage.local.set({ [key]: got });
+  msg('Cleared.');
+  refresh();
 };
 
 $('clear').onclick = async () => {

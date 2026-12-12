@@ -110,3 +110,14 @@ people it already has), then export **Website file** again and replace `data/mem
 
 Your real `data/members.csv` and `avatars/` are in `.gitignore`, so they never go to GitHub.
 A fresh copy of the code with no `data/members.csv` shows the made-up riders from `data/members.example.csv`.
+
+## Who unfollowed
+
+Do a **Full scan** on `x.com/<you>/followers` (for example once at the end of the day). When it reaches the end of the
+list, anyone who was saved before but is missing now is listed in the popup under "unfollowed since your last full scan".
+Those people are left out of the **Website file**, so they drop off the train at your next upload.
+Press "Got it, clear the list" to dismiss them. If they follow again, they come back as new.
+
+Safety: if a scan sees fewer than 80% of the people already saved (X didn't load the whole list), nobody is flagged
+and the popup tells you to run the Full scan again. This only runs on the plain Followers list, never on Verified Followers.
+**Check for new followers** is quick but does not detect unfollows.

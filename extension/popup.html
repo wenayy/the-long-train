@@ -12,6 +12,10 @@
   .row { display: flex; gap: 6px; } .row button { flex: 1; }
   #msg { margin-top: 10px; min-height: 18px; }
   select { width: 100%; margin-top: 8px; padding: 6px; }
+  #gone { max-height: 160px; overflow: auto; margin-top: 6px; font: 600 12px/1.6 ui-monospace, monospace; }
+  #gone a { color: #1D1B22; text-decoration: none; display: block; }
+  #gone a:hover { text-decoration: underline; }
+  #gone i { opacity: .55; font-style: normal; }
   hr { border: 0; border-top: 2px dashed #1D1B2233; margin: 12px 0 4px; }
 </style>
 <h1>Follower Export</h1>
@@ -30,6 +34,12 @@
 <div class="row">
   <button id="csv" title="Spreadsheet with bio, verified, follows-you columns">Full spreadsheet</button>
   <button id="pics" title="Optional: saves each profile picture as handle.jpg">Pictures</button>
+</div>
+<div id="goneBox" hidden>
+  <hr>
+  <div class="k"><b id="goneCount">0</b> unfollowed since your last full scan</div>
+  <div id="gone"></div>
+  <button id="goneClear">Got it, clear the list</button>
 </div>
 <button id="clear">Forget this list</button>
 <div class="k" id="msg"></div>
