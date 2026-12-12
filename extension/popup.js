@@ -52,8 +52,16 @@ async function goneRows(listKey) {
 
 async function renderGone(listKey) {
   const gone = await goneRows(listKey);
-  $('goneBox').hidden = !gone.length;
-  $('goneCount').textContent = gone.length;
+  const acct = (listKey || '').split('/')[0];
+  const lf = acct && (await chrome.storage.local.get('lastFull:' + acct + '/followers'))['lastFull:' + acct + '/followers'];
+  $('goneBox').hidden = !gone.length && !lf;
+  $('goneClear').hidden = !gone.length;
+  const when = lf ? new Date(lf.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+  $('goneLine').textContent = gone.length
+    ? `${gone.length} unfollowed since your last full scan (${when})`
+    : lf && lf.checked
+      ? `Last full scan ${when}: ${lf.total} followers, nobody unfollowed. Unfollows show from the next full scan.`
+      : lf ? `Last full scan ${when}: not checked, run Full scan again.` : '';
   $('gone').replaceChildren(...gone.sort((a, b) => (a.gone < b.gone ? 1 : -1)).map((r) => {
     const a = document.createElement('a');
     a.href = `https://x.com/${encodeURIComponent(r.handle)}`;

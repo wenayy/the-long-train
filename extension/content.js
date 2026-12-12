@@ -174,7 +174,11 @@
         msg += `. ${n} unfollowed since the last full scan`;
       }
     }
-    await chrome.storage.local.set({ ['scan:' + key]: { id: scanId, complete: true } });
+    const total = Object.values(rows).filter((r) => !r.gone).length;
+    await chrome.storage.local.set({
+      ['scan:' + key]: { id: scanId, complete: true },
+      ['lastFull:' + key]: { at: new Date().toISOString(), total, gone: Object.values(rows).filter((r) => r.gone).length, checked: key.endsWith('/followers') && !/not checked/.test(msg) },
+    });
     return stop(msg);
   }
 
