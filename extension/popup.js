@@ -86,9 +86,19 @@ $('stop').onclick = async () => { await send('stop'); msg('Stopped.'); refresh()
 $('train').onclick = async () => {
   const k = $('lists').value;
   if (!k) return msg('Nothing to export yet.');
-  const rows = (await rowsOf(k)).sort((a, b) => (a.seen < b.seen ? -1 : a.seen > b.seen ? 1 : 0)).map(trainRow);
+  // merge every saved list of this account (followers + verified_followers …), one row per person
+  const acct = k.split('/')[0];
+  const merged = {};
+  for (const [name] of await savedLists()) {
+    if (name.split('/')[0] !== acct || name.endsWith('/following')) continue;
+    for (const r of await rowsOf(name)) {
+      const key = r.handle.toLowerCase();
+      if (!merged[key] || r.seen < merged[key].seen) merged[key] = { ...merged[key], ...r, seen: merged[key] && merged[key].seen < r.seen ? merged[key].seen : r.seen };
+    }
+  }
+  const rows = Object.values(merged).sort((a, b) => (a.seen < b.seen ? -1 : a.seen > b.seen ? 1 : 0)).map(trainRow);
   await downloadText(csv(TRAIN_COLS, rows), `follower-export/members.csv`);
-  msg(`Saved ${rows.length} rows → Downloads/follower-export/members.csv`);
+  msg(`Saved ${rows.length} people (all your follower lists merged) → Downloads/follower-export/members.csv`);
 };
 
 $('newcsv').onclick = async () => {
