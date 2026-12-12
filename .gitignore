@@ -1,0 +1,11 @@
+# Your real follower list and pictures stay on your computer (never pushed)
+data/members.csv
+avatars/*
+!avatars/.gitkeep
+tools/fake-members.csv
+
+.DS_Store
+*.log
+node_modules/
+graphify-out/
+.claude/
