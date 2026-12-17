@@ -88,8 +88,9 @@ Use:
    - **Pictures**: saves `<handle>.jpg` for each person into `Downloads/follower-export/avatars/`,
      ready to copy into the site's `avatars/` folder.
 
-Pacing (built in): one scroll every 1.4 to 2.8 s, a 45 to 90 s break every 250 people, and a stop after
-1,500 new people per run. If X shows "Something went wrong" / "Retry", it stops by itself: wait 15+ minutes.
+Pacing (built in): one scroll every 1.6 to 3.2 s, a 45 to 90 s break every 250 people read, and a stop after
+2,000 people read per run (press Full scan again later to continue the same scan). If X shows
+"Something went wrong" / "Retry", or stops loading more people, it stops by itself: wait 15+ minutes.
 After updating the extension files, click the reload icon on its card in `chrome://extensions` and reload the X tab.
 
 Note: a follower list is not consent. Use it to see who's around and to invite people;
@@ -113,11 +114,43 @@ A fresh copy of the code with no `data/members.csv` shows the made-up riders fro
 
 ## Who unfollowed
 
-Do a **Full scan** on `x.com/<you>/followers` (for example once at the end of the day). When it reaches the end of the
-list, anyone who was saved before but is missing now is listed in the popup under "unfollowed since your last full scan".
-Those people are left out of the **Website file**, so they drop off the train at your next upload.
-Press "Got it, clear the list" to dismiss them. If they follow again, they come back as new.
+1. Once, open your own profile on x.com for a few seconds. The extension notes the follower count X shows there,
+   so it can tell later whether a scan saw the whole list.
+2. Open `x.com/<you>/followers` (the plain Followers tab) and press **Full scan**. Keep the tab open and visible
+   until it says "Reached the end of the list". The first scan is your starting point.
+3. Next time (for example once a day), press **Full scan** again. The popup then shows:
+   - who **unfollowed** since the previous full scan, with the date it was noticed;
+   - who **newly followed** in the same period.
+4. **History CSV** saves every unfollow and follow found so far, with dates.
 
-Safety: if a scan sees fewer than 80% of the people already saved (X didn't load the whole list), nobody is flagged
-and the popup tells you to run the Full scan again. This only runs on the plain Followers list, never on Verified Followers.
-**Check for new followers** is quick but does not detect unfollows.
+Each finished scan is kept as a dated snapshot (the last 10), and the lists come from comparing the newest
+snapshot with the one before it. People who unfollowed are left out of the **Website file**, so they drop off
+the train at your next upload. "Got it, clear the list" dismisses them; if they follow again, they come back as new.
+
+Accuracy guards:
+- If a scan sees fewer than 80% of the people from the last snapshot, or fewer than 90% of the count on your
+  profile, nobody is flagged and the popup asks you to run Full scan again.
+- Deactivated, suspended or locked accounts also leave the list, so they can show as unfollowed. Open their
+  profile to double-check: if X shows "Follows you" there, the flag is removed automatically.
+- This only runs on the plain Followers list, never on Verified Followers.
+  **Check for new followers** is quick but does not detect unfollows.
+
+## Staying safe on X
+
+X's rules do not allow automated collection of its pages, so no tool of this kind is risk-free. This extension
+keeps the risk low by behaving like a person reading their own list:
+- It only reads the page you opened, in your own logged-in tab, and only when you press a button.
+  Nothing runs in the background or on a schedule.
+- It never follows, unfollows, likes, posts or sends messages, and it never calls X's internal API itself.
+  X's own page loads the list exactly as it does when you scroll.
+- It scrolls at a human pace with random gaps and breaks, caps each run, and stops as soon as X shows a
+  "slow down" sign.
+- Nothing is sent anywhere: lists, snapshots and history stay in your browser (`chrome.storage.local`).
+
+To stay on the safe side, run one Full scan a day at most, and leave it alone if X asks you to slow down.
+
+## Tests
+
+```sh
+node --test 'extension/tests/*.test.js'
+```
