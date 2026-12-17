@@ -15,7 +15,10 @@
   #gone { max-height: 160px; overflow: auto; margin-top: 6px; font: 600 12px/1.6 ui-monospace, monospace; }
   #gone a { color: #1D1B22; text-decoration: none; display: block; }
   #gone a:hover { text-decoration: underline; }
-  #gone i { opacity: .55; font-style: normal; }
+  #gone i, #newf i { opacity: .55; font-style: normal; }
+  #newf { max-height: 120px; overflow: auto; margin-top: 6px; font: 600 12px/1.6 ui-monospace, monospace; }
+  #newf a { color: #1D1B22; text-decoration: none; display: block; }
+  .note { font: 11px/1.35 system-ui, sans-serif; opacity: .7; margin-top: 4px; }
   hr { border: 0; border-top: 2px dashed #1D1B2233; margin: 12px 0 4px; }
 </style>
 <h1>Follower Export</h1>
@@ -39,8 +42,15 @@
   <hr>
   <div class="k" id="goneLine"></div>
   <div id="gone"></div>
-  <button id="goneClear">Got it, clear the list</button>
+  <div class="note" id="goneNote" hidden>Deactivated or suspended accounts also drop off the list. Open a profile to double-check: if X shows "Follows you", the flag is removed.</div>
+  <div class="k" id="newLine"></div>
+  <div id="newf"></div>
+  <div class="row">
+    <button id="goneClear">Got it, clear the list</button>
+    <button id="history" title="Every unfollow and new follow found by full scans, with dates">History CSV</button>
+  </div>
 </div>
 <button id="clear">Forget this list</button>
 <div class="k" id="msg"></div>
+<script src="lib/followdiff.js"></script>
 <script src="popup.js"></script>

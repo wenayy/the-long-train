@@ -8,7 +8,7 @@ async function send(cmd, extra = {}) {
     return await chrome.tabs.sendMessage(tab.id, { cmd, ...extra });
   } catch {
     // content script not injected yet (page opened before install): inject and retry
-    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] });
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['lib/followdiff.js', 'content.js'] });
     return chrome.tabs.sendMessage(tab.id, { cmd, ...extra });
   }
 }
@@ -40,7 +40,7 @@ async function refresh() {
   }
   const { picsLeft = 0 } = await chrome.storage.local.get('picsLeft');
   if (picsLeft) msg(`Downloading pictures… ${picsLeft} left`);
-  else if (st?.running) msg(st.status || 'Scrolling…');
+  else if (st?.running) msg(st.status || `Scrolling… ${st.read || 0} read this run`);
   else if (st?.key && !st.visible) msg('No people visible on this page yet. Wait for the list to load, or reload the tab.');
 }
 
@@ -50,28 +50,40 @@ async function goneRows(listKey) {
   return acct ? (await rowsOf(acct + '/followers')).filter((r) => r.gone) : [];
 }
 
+const fmtWhen = (iso) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
+function personLink(handle, note) {
+  const a = document.createElement('a');
+  a.href = `https://x.com/${encodeURIComponent(handle)}`;
+  a.target = '_blank';
+  a.textContent = `@${handle} `;
+  if (note) {
+    const d = document.createElement('i');
+    d.textContent = note;
+    a.append(d);
+  }
+  return a;
+}
+
 async function renderGone(listKey) {
   const gone = await goneRows(listKey);
   const acct = (listKey || '').split('/')[0];
-  const lf = acct && (await chrome.storage.local.get('lastFull:' + acct + '/followers'))['lastFull:' + acct + '/followers'];
+  const lk = acct + '/followers';
+  const lf = acct && (await chrome.storage.local.get('lastFull:' + lk))['lastFull:' + lk];
   $('goneBox').hidden = !gone.length && !lf;
   $('goneClear').hidden = !gone.length;
-  const when = lf ? new Date(lf.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+  $('goneNote').hidden = !gone.length;
+  const when = lf ? fmtWhen(lf.at) : '';
+  const since = lf && lf.prevAt ? ` (compared with ${fmtWhen(lf.prevAt)})` : '';
   $('goneLine').textContent = gone.length
-    ? `${gone.length} unfollowed since your last full scan (${when})`
+    ? `${gone.length} unfollowed · last full scan ${when}${since}`
     : lf && lf.checked
-      ? `Last full scan ${when}: ${lf.total} followers, nobody unfollowed. Unfollows show from the next full scan.`
+      ? `Last full scan ${when}: ${lf.total} followers, nobody unfollowed${since}.`
       : lf ? `Last full scan ${when}: not checked, run Full scan again.` : '';
-  $('gone').replaceChildren(...gone.sort((a, b) => (a.gone < b.gone ? 1 : -1)).map((r) => {
-    const a = document.createElement('a');
-    a.href = `https://x.com/${encodeURIComponent(r.handle)}`;
-    a.target = '_blank';
-    a.textContent = `@${r.handle} `;
-    const d = document.createElement('i');
-    d.textContent = r.gone;
-    a.append(d);
-    return a;
-  }));
+  $('gone').replaceChildren(...gone.sort((a, b) => (a.gone < b.gone ? 1 : -1)).map((r) => personLink(r.handle, r.gone)));
+  const followed = (lf && lf.checked && lf.followed) || [];
+  $('newLine').textContent = followed.length ? `${followed.length} new followers in the last full scan` : '';
+  $('newf').replaceChildren(...followed.slice(0, 100).map((h) => personLink(h)));
 }
 
 async function rowsOf(k) {
@@ -87,13 +99,7 @@ async function lastRunInfo(k) {
   return { run, fresh, newest: fresh.length };
 }
 
-const cell = (v) => {
-  const s = String(v ?? '');
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
-function csv(cols, rows) {
-  return '﻿' + [cols.join(','), ...rows.map((r) => cols.map((c) => cell(r[c])).join(','))].join('\r\n') + '\r\n';
-}
+const csv = (cols, rows) => FollowDiff.toCsv(cols, rows);
 async function downloadText(text, filename) {
   const url = 'data:text/csv;charset=utf-8,' + encodeURIComponent(text);
   await chrome.downloads.download({ url, filename, saveAs: false, conflictAction: 'uniquify' });
@@ -176,10 +182,21 @@ $('goneClear').onclick = async () => {
   refresh();
 };
 
+$('history').onclick = async () => {
+  const acct = ($('lists').value || '').split('/')[0];
+  if (!acct) return msg('Nothing to export yet.');
+  const key = 'changes:' + acct + '/followers';
+  const changes = (await chrome.storage.local.get(key))[key] || [];
+  if (!changes.length) return msg('No changes recorded yet. Run Full scan on your Followers list twice.');
+  const rows = changes.map((c) => ({ ...c, profile: `https://x.com/${c.handle}` }));
+  await downloadText(csv(['date', 'type', 'handle', 'name', 'profile'], rows), `follower-export/${fileSafe(acct)}-follower-history.csv`);
+  msg(`Saved ${rows.length} changes to Downloads/follower-export/`);
+};
+
 $('clear').onclick = async () => {
   const k = $('lists').value;
   if (!k) return;
-  await chrome.storage.local.remove(['list:' + k, 'lastRun:' + k]);
+  await chrome.storage.local.remove(['list:' + k, 'lastRun:' + k, 'scan:' + k, 'lastFull:' + k, 'snaps:' + k, 'changes:' + k]);
   msg(`Forgot ${k}.`);
   refresh();
 };
